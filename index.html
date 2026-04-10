@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Diretoria | Conversão e Usinas</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg:#eef6f0;
+      --bg-2:#e7f2ea;
+      --panel:rgba(255,255,255,.82);
+      --panel-2:rgba(244,250,245,.86);
+      --soft:#f3faf5;
+      --line:rgba(17,90,45,.10);
+      --line-strong:rgba(17,90,45,.18);
+      --text:#133022;
+      --muted:#5e7467;
+      --dark:#0f5a2d;
+      --dark-2:#0a4722;
+      --mid:#1b7f41;
+      --mid-2:#2d9b54;
+      --light:#73c685;
+      --accent:#bce9c6;
+      --accent-2:#dff5e5;
+      --danger:#cf5b56;
+      --warn:#d2a130;
+      --shadow:0 18px 45px rgba(18, 56, 34, .10);
+      --shadow-soft:0 10px 24px rgba(13, 54, 28, .06);
+      --radius:22px;
+      --radius-lg:30px;
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body {
+      margin:0;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(circle at 8% 10%, rgba(115,198,133,.23), transparent 24%),
+        radial-gradient(circle at 92% 8%, rgba(45,155,84,.12), transparent 18%),
+        linear-gradient(180deg, #f7fcf8 0%, var(--bg) 52%, var(--bg-2) 100%);
+    }
+    body:before{
+      content:"";
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.20), transparent 28%),
+        linear-gradient(225deg, rgba(255,255,255,.14), transparent 24%);
+      opacity:.9;
+    }
+    .container {
+      width:min(1440px, calc(100vw - 28px));
+      margin:20px auto 40px;
+      position:relative;
+      z-index:1;
+    }
+    .hero {
+      position:relative;
+      overflow:hidden;
+      background:
+        linear-gradient(135deg, rgba(10,71,34,.96) 0%, rgba(15,90,45,.96) 28%, rgba(27,127,65,.94) 62%, rgba(115,198,133,.92) 100%);
+      color:#fff;
+      padding:30px 32px;
+      border-radius:var(--radius-lg);
+      box-shadow:0 24px 60px rgba(10, 71, 34, .20);
+      display:grid;
+      grid-template-columns: 1.7fr auto;
+      gap:22px;
+      align-items:end;
+      border:1px solid rgba(255,255,255,.12);
+    }
+    .hero:before,
+    .hero:after{
+      content:"";
+      position:absolute;
+      border-radius:999px;
+      background:radial-gradient(circle, rgba(255,255,255,.18), transparent 65%);
+      filter:blur(4px);
+    }
+    .hero:before{ width:280px; height:280px; right:-60px; top:-80px; }
+    .hero:after{ width:210px; height:210px; left:-40px; bottom:-110px; }
+    .hero h1 {
+      margin:0 0 8px;
+      font-size:34px;
+      letter-spacing:.2px;
+      line-height:1.06;
+    }
+    .hero p {
+      margin:0;
+      opacity:.96;
+      max-width:820px;
+      line-height:1.55;
+      font-size:15px;
+    }
+    .hero-topline{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      margin-bottom:14px;
+      flex-wrap:wrap;
+    }
+    .hero-chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 12px;
+      border-radius:999px;
+      font-size:12px;
+      font-weight:800;
+      letter-spacing:.06em;
+      text-transform:uppercase;
+      background:rgba(255,255,255,.14);
+      border:1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(10px);
+    }
+    .hero-chip:before{
+      content:"";
+      width:8px;
+      height:8px;
+      border-radius:50%;
+      background:#c9f4d2;
+      box-shadow:0 0 0 6px rgba(201,244,210,.14);
+    }
+    .stamp {
+      background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.10));
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:22px;
+      padding:16px 18px;
+      backdrop-filter: blur(12px);
+      min-width:250px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+    }
+    .stamp .label {
+      font-size:12px;
+      opacity:.85;
+      text-transform:uppercase;
+      letter-spacing:.10em;
+      font-weight:700;
+    }
+    .stamp .value {
+      font-size:19px;
+      font-weight:800;
+      margin-top:4px;
+    }
+    .tabs {
+      display:flex;
+      gap:12px;
+      margin:22px 0 18px;
+      flex-wrap:wrap;
+    }
+    .tab-btn {
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      background:rgba(255,255,255,.82);
+      color:var(--dark);
+      padding:13px 18px;
+      border-radius:999px;
+      font-size:14px;
+      font-weight:800;
+      letter-spacing:.01em;
+      box-shadow: var(--shadow-soft);
+      border:1px solid rgba(15,90,45,.08);
+      transition:transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
+    }
+    .tab-btn:hover{
+      transform:translateY(-1px);
+      box-shadow:0 14px 28px rgba(15,90,45,.10);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--dark-2), var(--mid));
+      color:#fff;
+      box-shadow:0 16px 30px rgba(15,90,45,.22);
+    }
+    .panel {
+      display:none;
+      gap:18px;
+    }
+    .panel.active { display:grid; }
+    .filters {
+      display:grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap:14px;
+    }
+    .filter-card, .card {
+      background: var(--panel);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+    .filter-card {
+      padding:16px;
+      background:linear-gradient(180deg, rgba(255,255,255,.78), rgba(245,251,246,.82));
+    }
+    .filter-card label {
+      display:block;
+      font-size:12px;
+      font-weight:800;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.07em;
+      margin-bottom:8px;
+    }
+    select {
+      width:100%;
+      padding:13px 14px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:linear-gradient(180deg, #ffffff, var(--soft));
+      color:var(--text);
+      font-weight:700;
+      outline:none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.70);
+    }
+    select:focus{
+      border-color:rgba(27,127,65,.28);
+      box-shadow:0 0 0 4px rgba(39,155,84,.10);
+    }
+    .kpis {
+      display:grid;
+      gap:14px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .kpi {
+      padding:20px 18px 16px;
+      position:relative;
+      overflow:hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.88), rgba(243,250,245,.88));
+    }
+    .kpi:before {
+      content:"";
+      position:absolute;
+      inset:auto -22px -30px auto;
+      width:104px;
+      height:104px;
+      background: radial-gradient(circle, rgba(95,182,111,.22), transparent 65%);
+      border-radius:50%;
+    }
+    .kpi:after{
+      content:"";
+      position:absolute;
+      left:0; right:0; top:0;
+      height:4px;
+      background:linear-gradient(90deg, var(--light), var(--mid), var(--dark));
+      opacity:.95;
+    }
+    .kpi .label {
+      font-size:12px;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.07em;
+      font-weight:800;
+    }
+    .kpi .value {
+      font-size:32px;
+      font-weight:900;
+      margin-top:12px;
+      line-height:1.02;
+      color:var(--dark-2);
+    }
+    .kpi .sub {
+      font-size:13px;
+      color:var(--muted);
+      margin-top:8px;
+      line-height:1.45;
+      max-width:95%;
+    }
+    .content-grid {
+      display:grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap:18px;
+    }
+    .stack {
+      display:grid;
+      gap:18px;
+    }
+    .card {
+      padding:18px;
+      background:linear-gradient(180deg, rgba(255,255,255,.84), rgba(244,250,245,.84));
+    }
+    .card h3 {
+      margin:0 0 6px;
+      font-size:18px;
+      letter-spacing:.01em;
+    }
+    .card .meta {
+      color:var(--muted);
+      font-size:13px;
+      margin-bottom:12px;
+      line-height:1.45;
+    }
+    .canvas-wrap {
+      height:340px;
+      padding-top:4px;
+    }
+    .canvas-wrap.sm { height:290px; }
+    .table-wrap {
+      overflow:auto;
+      border:1px solid var(--line);
+      border-radius:18px;
+      background:#fff;
+    }
+    table {
+      width:100%;
+      border-collapse:collapse;
+      font-size:13px;
+      background:#fff;
+    }
+    th, td {
+      padding:11px 12px;
+      border-bottom:1px solid #edf4ef;
+      text-align:left;
+      white-space:nowrap;
+    }
+    th {
+      position:sticky;
+      top:0;
+      z-index:1;
+      background:linear-gradient(180deg, #f8fcf8, #eff7f1);
+      color:var(--dark);
+      font-size:12px;
+      text-transform:uppercase;
+      letter-spacing:.05em;
+    }
+    tbody tr:hover { background:#f5fbf6; }
+    .insights {
+      display:grid;
+      gap:12px;
+    }
+    .insight {
+      border:1px solid var(--line);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.94), rgba(239,248,241,.96));
+      border-radius:16px;
+      padding:14px 15px;
+      font-size:14px;
+      line-height:1.5;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.60);
+    }
+    .badge {
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:7px 11px;
+      border-radius:999px;
+      font-size:12px;
+      font-weight:800;
+      background:linear-gradient(180deg, #edf9f0, #dff3e4);
+      color:var(--dark);
+      border:1px solid #d0ead7;
+      margin-bottom:10px;
+    }
+
+    .toolbar {
+      display:flex;
+      justify-content:flex-end;
+      align-items:center;
+      gap:12px;
+      margin:2px 0 18px;
+      flex-wrap:wrap;
+    }
+    .toggle-values-btn {
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:13px 18px;
+      border-radius:16px;
+      font-size:13px;
+      font-weight:800;
+      letter-spacing:.03em;
+      color:#fff;
+      background:linear-gradient(135deg, var(--dark-2), var(--mid));
+      box-shadow:0 14px 28px rgba(10,71,34,.18);
+      transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .toggle-values-btn:hover {
+      transform:translateY(-1px);
+      box-shadow:0 18px 34px rgba(10,71,34,.22);
+      filter:saturate(1.05);
+    }
+    .toggle-values-btn:before {
+      content:"";
+      width:11px;
+      height:11px;
+      border-radius:50%;
+      background:#dff5e5;
+      box-shadow:0 0 0 6px rgba(223,245,229,.16);
+    }
+    .toggle-values-btn.active {
+      background:linear-gradient(135deg, var(--mid), var(--light));
+      color:var(--dark-2);
+    }
+    .toggle-values-state {
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:10px 14px;
+      border-radius:999px;
+      background:rgba(255,255,255,.82);
+      border:1px solid var(--line);
+      box-shadow:var(--shadow-soft);
+      color:var(--dark);
+      font-size:12px;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:.06em;
+    }
+
+
+    .upload-panel {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:16px;
+      margin:18px 0 2px;
+      padding:16px 18px;
+      border-radius:20px;
+      background:linear-gradient(180deg, rgba(255,255,255,.88), rgba(244,250,245,.90));
+      border:1px solid var(--line);
+      box-shadow:var(--shadow-soft);
+      flex-wrap:wrap;
+    }
+    .upload-copy {
+      min-width:280px;
+      flex:1 1 360px;
+    }
+    .upload-copy strong {
+      display:block;
+      color:var(--dark-2);
+      margin-bottom:4px;
+      font-size:14px;
+    }
+    .upload-copy span {
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.5;
+    }
+    .upload-actions {
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .upload-input {
+      display:none;
+    }
+    .upload-btn, .clear-filters-btn {
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:13px 18px;
+      border-radius:16px;
+      font-size:13px;
+      font-weight:800;
+      letter-spacing:.02em;
+      transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .upload-btn {
+      color:#fff;
+      background:linear-gradient(135deg, var(--dark-2), var(--mid));
+      box-shadow:0 14px 28px rgba(10,71,34,.18);
+    }
+    .clear-filters-btn {
+      color:var(--dark-2);
+      background:linear-gradient(180deg, #ffffff, #edf7ef);
+      border:1px solid rgba(17,90,45,.10);
+      box-shadow:var(--shadow-soft);
+    }
+    .upload-btn:hover, .clear-filters-btn:hover {
+      transform:translateY(-1px);
+      filter:saturate(1.04);
+    }
+    .upload-status {
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:10px 14px;
+      border-radius:999px;
+      background:rgba(255,255,255,.82);
+      border:1px solid var(--line);
+      box-shadow:var(--shadow-soft);
+      color:var(--dark);
+      font-size:12px;
+      font-weight:800;
+    }
+
+    .footer-note {
+      margin-top:18px;
+      text-align:right;
+      color:var(--muted);
+      font-size:12px;
+      font-weight:600;
+    }
+    @media (max-width: 1100px) {
+      .filters, .kpis, .content-grid { grid-template-columns: 1fr 1fr; }
+      .hero { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .container { width:min(100vw - 14px, 1400px); margin:12px auto 26px; }
+      .filters, .kpis, .content-grid { grid-template-columns: 1fr; }
+      .hero { padding:24px 20px; border-radius:24px; }
+      .hero h1 { font-size:25px; }
+      .tabs { flex-wrap:wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div>
+        <div class="hero-topline"><span class="hero-chip">Painel Diretoria</span><span class="hero-chip">Tema Agronelli</span></div>
+        <h1>Dashboard Executivo | Conversão &amp; Usinas</h1>
+      </div>
+      <div class="stamp">
+        <div class="label">Estrutura</div>
+        <div class="value">HTML executivo interativo</div>
+        <div style="margin-top:8px;font-size:13px;opacity:.9;">Tema visual moderno, pronto para uso local ou publicação.</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="conversao">DB Conversão</button>
+      <button class="tab-btn" data-tab="usinas">DB Usinas</button>
+    </div>
+
+    <div class="upload-panel">
+      <div class="upload-copy">
+        <strong>Importação de base</strong>
+        <span>Carregue uma planilha Excel com duas abas. A 1ª aba alimenta o <strong>DB Conversão</strong> e a 2ª aba alimenta o <strong>DB Usinas</strong>.</span>
+      </div>
+      <div class="upload-actions">
+        <input class="upload-input" type="file" id="excelUpload" accept=".xlsx,.xls" />
+        <button class="upload-btn" id="uploadBtn" type="button">Adicionar planilha</button>
+        <span class="upload-status" id="uploadStatus">Nenhuma planilha carregada</span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="clear-filters-btn" id="clearFiltersBtn" type="button">Limpar filtros da aba</button>
+      <span class="toggle-values-state" id="toggleValuesState">Valores nos gráficos: desligado</span>
+      <button class="toggle-values-btn" id="toggleValuesBtn" type="button" onclick="toggleDataLabels()">Mostrar valores nos gráficos</button>
+    </div>
+
+    <section class="panel active" id="panel-conversao">
+      <div class="filters">
+        <div class="filter-card">
+          <label>Especialista</label>
+          <select id="convEspecialista"></select>
+        </div>
+        <div class="filter-card">
+          <label>Faixa de Conversão</label>
+          <select id="convFaixa">
+            <option value="Todos">Todos</option>
+            <option value="Alta">Alta (≥ 70%)</option>
+            <option value="Media">Média (40% a 69,9%)</option>
+            <option value="Baixa">Baixa (&lt; 40%)</option>
+          </select>
+        </div>
+        <div class="filter-card">
+          <label>Ordenação</label>
+          <select id="convOrder">
+            <option value="vol2026">Maior volume vendido 2026</option>
+            <option value="conv">Maior conversão</option>
+            <option value="fat2026">Maior volume faturado 2026</option>
+            <option value="nome">Nome do especialista</option>
+          </select>
+        </div>
+        <div class="filter-card">
+          <label>Visão</label>
+          <select id="convTop">
+            <option value="10">Top 10</option>
+            <option value="15">Top 15</option>
+            <option value="999">Todos</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="card kpi">
+          <div class="label">Taxa média de conversão</div>
+          <div class="value" id="kpiConvMedia">-</div>
+          <div class="sub" id="kpiConvMeta">Meta executiva de referência: 70%</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Volume Vendas 2026</div>
+          <div class="value" id="kpiConvVend">-</div>
+          <div class="sub">Volume total vendido no filtro aplicado</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Volume Faturado 2026</div>
+          <div class="value" id="kpiConvFat">-</div>
+          <div class="sub">Volume efetivamente faturado no período-base</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Gap para faturamento</div>
+          <div class="value" id="kpiConvGap">-</div>
+          <div class="sub">Diferença entre vendas e faturamento em 2026</div>
+        </div>
+      </div>
+
+      <div class="content-grid">
+        <div class="stack">
+          <div class="card">
+            <div class="badge">Leitura executiva</div>
+            <h3>Ranking de Conversão por Especialista</h3>
+            <div class="meta">Análise prioritária da eficiência comercial por carteira.</div>
+            <div class="canvas-wrap"><canvas id="chartConvRanking"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Volume Vendido x Faturado 2026</h3>
+            <div class="meta">Comparativo por especialista para identificar dispersão operacional e oportunidade de captura.</div>
+            <div class="canvas-wrap"><canvas id="chartConvComparativo"></canvas></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Distribuição por Faixa de Conversão</h3>
+            <div class="meta">Segmentação do time em alta, média e baixa performance.</div>
+            <div class="canvas-wrap sm"><canvas id="chartConvFaixas"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Insights para Diretoria</h3>
+            <div class="meta">Síntese automática com foco em performance e atenção gerencial.</div>
+            <div class="insights" id="convInsights"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Tabela Analítica | Conversão</h3>
+        <div class="meta">Base detalhada para leitura da liderança, com os mesmos filtros do painel.</div>
+        <div class="table-wrap">
+          <table id="convTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-usinas">
+      <div class="filters">
+        <div class="filter-card">
+          <label>Usina / Cliente</label>
+          <select id="usCliente"></select>
+        </div>
+        <div class="filter-card">
+          <label>Classe 25 x 26</label>
+          <select id="usFaixa">
+            <option value="Todos">Todos</option>
+            <option value="Crescimento">Crescimento (25x26 ≥ 1)</option>
+            <option value="Queda">Queda (25x26 &lt; 1)</option>
+          </select>
+        </div>
+        <div class="filter-card">
+          <label>Ordenação</label>
+          <select id="usOrder">
+            <option value="fat2026">Maior faturado 2026</option>
+            <option value="gap">Maior gap para 2025</option>
+            <option value="conv">Maior conversão 2026</option>
+            <option value="nome">Nome da usina</option>
+          </select>
+        </div>
+        <div class="filter-card">
+          <label>Visão</label>
+          <select id="usTop">
+            <option value="10">Top 10</option>
+            <option value="15">Top 15</option>
+            <option value="999">Todos</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="card kpi">
+          <div class="label">Usinas no filtro</div>
+          <div class="value" id="kpiUsCount">-</div>
+          <div class="sub">Quantidade de clientes/usinas analisados</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Vol. Faturado 2026</div>
+          <div class="value" id="kpiUsFat2026">-</div>
+          <div class="sub">Base principal de receita do recorte</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Vol. Faturado 2025</div>
+          <div class="value" id="kpiUsFat2025">-</div>
+          <div class="sub">Comparativo histórico para evolução anual</div>
+        </div>
+        <div class="card kpi">
+          <div class="label">Conversão média 2026</div>
+          <div class="value" id="kpiUsConv">-</div>
+          <div class="sub">Eficiência média da carteira no ano corrente</div>
+        </div>
+      </div>
+
+      <div class="content-grid">
+        <div class="stack">
+          <div class="card">
+            <div class="badge">Prioridade comercial</div>
+            <h3>Top Usinas por Faturado 2026</h3>
+            <div class="meta">Concentração da carteira e priorização de contas relevantes.</div>
+            <div class="canvas-wrap"><canvas id="chartUsTop"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>2026 x 2025 por Usina</h3>
+            <div class="meta">Comparativo anual para medir crescimento, manutenção ou retração.</div>
+            <div class="canvas-wrap"><canvas id="chartUsComparativo"></canvas></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Participação das Principais Usinas</h3>
+            <div class="meta">Leitura de concentração do faturamento e dependência comercial.</div>
+            <div class="canvas-wrap sm"><canvas id="chartUsShare"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Insights para Diretoria</h3>
+            <div class="meta">Resumo automático com foco em carteira, crescimento e risco.</div>
+            <div class="insights" id="usInsights"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Tabela Analítica | Usinas</h3>
+        <div class="meta">Base dinâmica para detalhamento das contas, comparativos e priorização da agenda comercial.</div>
+        <div class="table-wrap">
+          <table id="usTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">Todos os direitos reservados • Grupo Agronelli 2026</div>
+  </div>
+
+<script>
+
+Chart.defaults.font.family = "Inter, Segoe UI, Arial, sans-serif";
+Chart.defaults.color = "#4f6758";
+Chart.defaults.borderColor = "rgba(17,90,45,.10)";
+const GREEN = {
+  dark: "#0f5a2d",
+  dark2: "#0a4722",
+  mid: "#1b7f41",
+  mid2: "#2d9b54",
+  light: "#73c685",
+  soft: "#bce9c6",
+  soft2: "#dff5e5",
+  mint: "#8fd39b",
+  pale: "#eef8f0",
+  warn: "#d2a130"
+};
+
+let conversaoData = [];
+let usinasData = [];
+const STORAGE_KEY = 'dashboardDiretoriaUploadData_v1';
+
+const fmtNum = (v) => new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 0}).format(v || 0);
+const fmtTon = (v) => new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 0}).format(v || 0) + ' t';
+const fmtPct = (v) => new Intl.NumberFormat('pt-BR', {style:'percent', minimumFractionDigits:1, maximumFractionDigits:1}).format(v || 0);
+
+function avg(arr) {
+  const vals = arr.map(Number).filter(v => !isNaN(v));
+  return vals.length ? vals.reduce((a,b)=>a+b,0) / vals.length : 0;
+}
+function sum(arr) {
+  return arr.map(v => Number(v) || 0).reduce((a,b)=>a+b,0);
+}
+function faixaConversao(v) {
+  const n = Number(v) || 0;
+  if (n >= 0.7) return 'Alta';
+  if (n >= 0.4) return 'Media';
+  return 'Baixa';
+}
+function fillSelect(id, values, allLabel='Todos') {
+  const el = document.getElementById(id);
+  const current = el.dataset.initialized ? el.value : allLabel;
+  el.innerHTML = `<option value="${allLabel}">${allLabel}</option>` +
+    values.map(v => `<option value="${String(v).replace(/"/g,'&quot;')}">${v}</option>`).join('');
+  if ([...el.options].some(o => o.value === current)) el.value = current;
+  el.dataset.initialized = '1';
+}
+
+function normalizeKey(key) {
+  return String(key || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function toNumberBR(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const str = String(value).trim();
+  if (!str) return null;
+  const normalized = str.includes(',')
+    ? str.replace(/\./g, '').replace(',', '.')
+    : str;
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
+function mapRow(raw, spec) {
+  const normalizedEntries = Object.entries(raw || {}).map(([k, v]) => [normalizeKey(k), v]);
+  const normalizedMap = Object.fromEntries(normalizedEntries);
+  const row = {};
+  for (const [target, aliases] of Object.entries(spec)) {
+    const aliasList = Array.isArray(aliases) ? aliases : [aliases];
+    let found = null;
+    for (const alias of aliasList) {
+      const candidate = normalizedMap[normalizeKey(alias)];
+      if (candidate !== undefined) {
+        found = candidate;
+        break;
+      }
+    }
+    row[target] = found;
+  }
+  return row;
+}
+
+function parseConversaoSheet(rows) {
+  const spec = {
+    'Especialista': ['Especialista'],
+    'Vol Vendas BP': ['Vol Vendas BP'],
+    'Vol Faturado BP': ['Vol Faturado BP'],
+    'Vol Vendas 2026': ['Vol Vendas 2026'],
+    'Vol Faturado 2026': ['Vol Faturado 2026'],
+    'Conversão': ['Conversão', 'Conversao']
+  };
+  return rows.map(r => mapRow(r, spec)).filter(r => r['Especialista']).map(r => ({
+    'Especialista': String(r['Especialista']).trim(),
+    'Vol Vendas BP': toNumberBR(r['Vol Vendas BP']) || 0,
+    'Vol Faturado BP': toNumberBR(r['Vol Faturado BP']) || 0,
+    'Vol Vendas 2026': toNumberBR(r['Vol Vendas 2026']) || 0,
+    'Vol Faturado 2026': toNumberBR(r['Vol Faturado 2026']) || 0,
+    'Conversão': toNumberBR(r['Conversão']) || 0
+  }));
+}
+
+function parseUsinasSheet(rows) {
+  const spec = {
+    'Clientes': ['Clientes', 'Cliente', 'Usina / Cliente', 'Usina'],
+    'Vol Vendas 2026': ['Vol Vendas 2026'],
+    'Vol Faturado 2026': ['Vol Faturado 2026'],
+    'Vol Faturado 2025': ['Vol Faturado 2025'],
+    'Gap para 2025': ['Gap para 2025'],
+    '25x26': ['25x26'],
+    'Conversão 2026': ['Conversão 2026', 'Conversao 2026']
+  };
+  return rows.map(r => mapRow(r, spec)).filter(r => r['Clientes']).map(r => ({
+    'Clientes': String(r['Clientes']).trim(),
+    'Vol Vendas 2026': toNumberBR(r['Vol Vendas 2026']),
+    'Vol Faturado 2026': toNumberBR(r['Vol Faturado 2026']),
+    'Vol Faturado 2025': toNumberBR(r['Vol Faturado 2025']),
+    'Gap para 2025': toNumberBR(r['Gap para 2025']),
+    '25x26': toNumberBR(r['25x26']),
+    'Conversão 2026': toNumberBR(r['Conversão 2026'])
+  }));
+}
+
+function destroyAllCharts() {
+  Object.keys(charts).forEach(id => {
+    charts[id].destroy();
+    delete charts[id];
+  });
+}
+
+function clearFiltersByTab(tabName) {
+  if (tabName === 'conversao') {
+    document.getElementById('convEspecialista').value = 'Todos';
+    document.getElementById('convFaixa').value = 'Todos';
+    document.getElementById('convOrder').value = 'vol2026';
+    document.getElementById('convTop').value = '10';
+    renderConv();
+  } else {
+    document.getElementById('usCliente').value = 'Todos';
+    document.getElementById('usFaixa').value = 'Todos';
+    document.getElementById('usOrder').value = 'fat2026';
+    document.getElementById('usTop').value = '10';
+    renderUs();
+  }
+}
+
+function currentTab() {
+  return document.querySelector('.tab-btn.active')?.dataset.tab || 'conversao';
+}
+
+function refreshAllFromData() {
+  populateFilters();
+  clearFiltersByTab('conversao');
+  clearFiltersByTab('usinas');
+  renderConv();
+  renderUs();
+}
+
+function updateUploadStatus(message, isError = false) {
+  const el = document.getElementById('uploadStatus');
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = isError ? 'var(--danger)' : 'var(--dark)';
+}
+
+function saveWorkbookData(filename, convData, usData) {
+  try {
+    const payload = {
+      filename: filename || 'Planilha importada',
+      savedAt: new Date().toISOString(),
+      conversaoData: convData,
+      usinasData: usData
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch (err) {
+    console.error('Erro ao salvar base no navegador:', err);
+    updateUploadStatus('Planilha carregada, mas não foi possível salvá-la no navegador.', true);
+    return false;
+  }
+}
+
+function loadSavedWorkbookData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const payload = JSON.parse(raw);
+    if (!payload || !Array.isArray(payload.conversaoData) || !Array.isArray(payload.usinasData)) return false;
+    conversaoData = payload.conversaoData;
+    usinasData = payload.usinasData;
+    destroyAllCharts();
+    refreshAllFromData();
+    const savedAt = payload.savedAt ? new Date(payload.savedAt) : null;
+    const savedLabel = savedAt && !Number.isNaN(savedAt.getTime())
+      ? savedAt.toLocaleString('pt-BR')
+      : 'data não identificada';
+    updateUploadStatus(`Planilha salva carregada: ${payload.filename || 'Planilha importada'} • ${savedLabel}`);
+    return true;
+  } catch (err) {
+    console.error('Erro ao recuperar base salva:', err);
+    return false;
+  }
+}
+
+function clearSavedWorkbookData() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (err) {
+    console.error('Erro ao limpar base salva:', err);
+  }
+}
+
+function handleWorkbookUpload(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const workbook = XLSX.read(e.target.result, { type: 'array' });
+      if (!workbook.SheetNames || workbook.SheetNames.length < 2) {
+        throw new Error('A planilha precisa ter pelo menos duas abas.');
+      }
+      const sheet1 = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: null });
+      const sheet2 = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[1]], { defval: null });
+      const parsedConv = parseConversaoSheet(sheet1);
+      const parsedUs = parseUsinasSheet(sheet2);
+      if (!parsedConv.length) throw new Error('A 1ª aba não trouxe registros válidos para Conversão.');
+      if (!parsedUs.length) throw new Error('A 2ª aba não trouxe registros válidos para Usinas.');
+      conversaoData = parsedConv;
+      usinasData = parsedUs;
+      destroyAllCharts();
+      refreshAllFromData();
+      const saved = saveWorkbookData(file.name, parsedConv, parsedUs);
+      updateUploadStatus(saved ? `Planilha carregada e salva: ${file.name}` : `Planilha carregada: ${file.name}`);
+    } catch (err) {
+      console.error(err);
+      updateUploadStatus(err.message || 'Não foi possível ler a planilha.', true);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function populateFilters() {
+  fillSelect('convEspecialista', [...new Set(conversaoData.map(d => d['Especialista']).filter(Boolean))].sort());
+  fillSelect('usCliente', [...new Set(usinasData.map(d => d['Clientes']).filter(Boolean))].sort());
+  if (!document.getElementById('convOrder').value) document.getElementById('convOrder').value = 'vol2026';
+  if (!document.getElementById('convTop').value) document.getElementById('convTop').value = '10';
+  if (!document.getElementById('usOrder').value) document.getElementById('usOrder').value = 'fat2026';
+  if (!document.getElementById('usTop').value) document.getElementById('usTop').value = '10';
+}
+
+let dataLabelsVisible = false;
+const charts = {};
+
+function datalabelFormatterByChart(id, value) {
+  const n = Number(value) || 0;
+  if (id === 'chartConvRanking' || id === 'chartUsShare') return n.toFixed(1).replace('.', ',') + '%';
+  if (id === 'chartConvFaixas') return fmtNum(n);
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function buildDatalabelsConfig(id) {
+  const isDoughnut = id === 'chartConvFaixas' || id === 'chartUsShare';
+  return {
+    display: () => dataLabelsVisible,
+    color: isDoughnut ? '#ffffff' : GREEN.dark2,
+    backgroundColor: isDoughnut ? 'rgba(10,71,34,.78)' : 'rgba(255,255,255,.86)',
+    borderRadius: 8,
+    padding: isDoughnut ? { top: 6, right: 8, bottom: 6, left: 8 } : { top: 4, right: 6, bottom: 4, left: 6 },
+    font: { weight: '800', size: 11 },
+    anchor: isDoughnut ? 'center' : 'end',
+    align: isDoughnut ? 'center' : 'top',
+    offset: isDoughnut ? 0 : 4,
+    clamp: true,
+    formatter: (value) => datalabelFormatterByChart(id, value)
+  };
+}
+
+function upsertChart(id, config) {
+  config.options = config.options || {};
+  config.options.plugins = config.options.plugins || {};
+  config.options.plugins.datalabels = buildDatalabelsConfig(id);
+  config.plugins = [...(config.plugins || []), ChartDataLabels];
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), config);
+}
+
+function syncDataLabelToggleUI() {
+  const btn = document.getElementById('toggleValuesBtn');
+  const state = document.getElementById('toggleValuesState');
+  if (!btn || !state) return;
+  btn.textContent = dataLabelsVisible ? 'Ocultar valores nos gráficos' : 'Mostrar valores nos gráficos';
+  btn.classList.toggle('active', dataLabelsVisible);
+  state.textContent = 'Valores nos gráficos: ' + (dataLabelsVisible ? 'ligado' : 'desligado');
+}
+
+function toggleDataLabels() {
+  dataLabelsVisible = !dataLabelsVisible;
+  Object.values(charts).forEach(chart => chart.update());
+  syncDataLabelToggleUI();
+}
+
+function renderConvTable(rows) {
+  const headers = ['Especialista','Vol Vendas BP','Vol Faturado BP','Vol Vendas 2026','Vol Faturado 2026','Conversão'];
+  const thead = document.querySelector('#convTable thead');
+  const tbody = document.querySelector('#convTable tbody');
+  thead.innerHTML = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r['Especialista'] || '-'}</td>
+      <td>${fmtTon(r['Vol Vendas BP'])}</td>
+      <td>${fmtTon(r['Vol Faturado BP'])}</td>
+      <td>${fmtTon(r['Vol Vendas 2026'])}</td>
+      <td>${fmtTon(r['Vol Faturado 2026'])}</td>
+      <td>${fmtPct(r['Conversão'])}</td>
+    </tr>`).join('');
+}
+
+function renderUsTable(rows) {
+  const headers = ['Clientes','Vol Vendas 2026','Vol Faturado 2026','Vol Faturado 2025','Gap para 2025','25x26','Conversão 2026'];
+  const thead = document.querySelector('#usTable thead');
+  const tbody = document.querySelector('#usTable tbody');
+  thead.innerHTML = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r['Clientes'] || '-'}</td>
+      <td>${fmtTon(r['Vol Vendas 2026'])}</td>
+      <td>${fmtTon(r['Vol Faturado 2026'])}</td>
+      <td>${fmtTon(r['Vol Faturado 2025'])}</td>
+      <td>${fmtTon(r['Gap para 2025'])}</td>
+      <td>${fmtPct(r['25x26'])}</td>
+      <td>${fmtPct(r['Conversão 2026'])}</td>
+    </tr>`).join('');
+}
+
+function convFiltered() {
+  const especialista = document.getElementById('convEspecialista').value;
+  const faixa = document.getElementById('convFaixa').value;
+  const order = document.getElementById('convOrder').value;
+  const top = Number(document.getElementById('convTop').value);
+
+  let rows = conversaoData.filter(r => {
+    const okEsp = especialista === 'Todos' || r['Especialista'] === especialista;
+    const okFaixa = faixa === 'Todos' || faixaConversao(r['Conversão']) === faixa;
+    return okEsp && okFaixa;
+  });
+
+  const sorter = {
+    vol2026: (a,b) => (Number(b['Vol Vendas 2026'])||0) - (Number(a['Vol Vendas 2026'])||0),
+    conv: (a,b) => (Number(b['Conversão'])||0) - (Number(a['Conversão'])||0),
+    fat2026: (a,b) => (Number(b['Vol Faturado 2026'])||0) - (Number(a['Vol Faturado 2026'])||0),
+    nome: (a,b) => String(a['Especialista']).localeCompare(String(b['Especialista']))
+  }[order];
+  rows = rows.sort(sorter);
+  return rows.slice(0, top);
+}
+
+function usFiltered() {
+  const cliente = document.getElementById('usCliente').value;
+  const faixa = document.getElementById('usFaixa').value;
+  const order = document.getElementById('usOrder').value;
+  const top = Number(document.getElementById('usTop').value);
+
+  let rows = usinasData.filter(r => {
+    const okCli = cliente === 'Todos' || r['Clientes'] === cliente;
+    const ratio = Number(r['25x26']) || 0;
+    const classif = ratio >= 1 ? 'Crescimento' : 'Queda';
+    const okFaixa = faixa === 'Todos' || classif === faixa;
+    return okCli && okFaixa;
+  });
+
+  const sorter = {
+    fat2026: (a,b) => (Number(b['Vol Faturado 2026'])||0) - (Number(a['Vol Faturado 2026'])||0),
+    gap: (a,b) => (Number(b['Gap para 2025'])||0) - (Number(a['Gap para 2025'])||0),
+    conv: (a,b) => (Number(b['Conversão 2026'])||0) - (Number(a['Conversão 2026'])||0),
+    nome: (a,b) => String(a['Clientes']).localeCompare(String(b['Clientes']))
+  }[order];
+  rows = rows.sort(sorter);
+  return rows.slice(0, top);
+}
+
+function renderConv() {
+  const rows = convFiltered();
+  const convMedia = avg(rows.map(r => r['Conversão']));
+  const vendas = sum(rows.map(r => r['Vol Vendas 2026']));
+  const fat = sum(rows.map(r => r['Vol Faturado 2026']));
+  const gap = vendas - fat;
+
+  document.getElementById('kpiConvMedia').textContent = fmtPct(convMedia);
+  document.getElementById('kpiConvMeta').textContent = convMedia >= 0.7 ? 'Acima da referência executiva de 70%' : 'Abaixo da referência executiva de 70%';
+  document.getElementById('kpiConvVend').textContent = fmtTon(vendas);
+  document.getElementById('kpiConvFat').textContent = fmtTon(fat);
+  document.getElementById('kpiConvGap').textContent = fmtTon(gap);
+
+  const labels = rows.map(r => r['Especialista']);
+  if (!rows.length) {
+    document.getElementById('convInsights').innerHTML = '<div class="insight"><strong>Aguardando base:</strong> carregue uma planilha Excel para visualizar os dados da aba Conversão.</div>';
+  }
+  upsertChart('chartConvRanking', {
+    type:'bar',
+    data: {
+      labels,
+      datasets:[{ label:'Conversão', data: rows.map(r => (Number(r['Conversão'])||0)*100), borderRadius:10, backgroundColor: GREEN.mid, hoverBackgroundColor: GREEN.dark }]
+    },
+    options: {
+      indexAxis:'y',
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => ctx.raw.toFixed(1).replace('.',',') + '%' } } },
+      scales: { x: { ticks: { callback: v => v + '%' }, grid:{ color:'rgba(17,90,45,.08)' } }, y:{ grid:{ display:false } } }
+    }
+  });
+
+  upsertChart('chartConvComparativo', {
+    type:'bar',
+    data: {
+      labels,
+      datasets:[
+        { label:'Vol Vendas 2026', data: rows.map(r => Number(r['Vol Vendas 2026'])||0), borderRadius:10, backgroundColor: GREEN.soft, borderColor: GREEN.light, borderWidth:1.2 },
+        { label:'Vol Faturado 2026', data: rows.map(r => Number(r['Vol Faturado 2026'])||0), borderRadius:10, backgroundColor: GREEN.mid, borderColor: GREEN.dark, borderWidth:1.2 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend: { position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:18 } } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'rgba(17,90,45,.08)' } } }
+    }
+  });
+
+  const faixas = ['Alta','Media','Baixa'];
+  const counts = faixas.map(f => rows.filter(r => faixaConversao(r['Conversão'])===f).length);
+  upsertChart('chartConvFaixas', {
+    type:'doughnut',
+    data: { labels: ['Alta performance','Média performance','Baixa performance'], datasets:[{ data: counts, backgroundColor:[GREEN.mid, GREEN.light, GREEN.warn], borderColor:'#ffffff', borderWidth:3 }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:18 } } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'rgba(17,90,45,.08)' } } } }
+  });
+
+  const best = [...rows].sort((a,b)=>(Number(b['Conversão'])||0)-(Number(a['Conversão'])||0))[0];
+  const worst = [...rows].sort((a,b)=>(Number(a['Conversão'])||0)-(Number(b['Conversão'])||0))[0];
+  const biggestGap = [...rows].sort((a,b)=>((Number(b['Vol Vendas 2026'])||0)-(Number(b['Vol Faturado 2026'])||0))-((Number(a['Vol Vendas 2026'])||0)-(Number(a['Vol Faturado 2026'])||0)))[0];
+  if (rows.length) {
+    document.getElementById('convInsights').innerHTML = [
+      `<div class="insight"><strong>Performance média:</strong> a conversão consolidada do recorte está em <strong>${fmtPct(convMedia)}</strong>, ${convMedia >= 0.7 ? 'em linha ou acima da referência' : 'abaixo da referência executiva de 70%'}.</div>`,
+      best ? `<div class="insight"><strong>Destaque positivo:</strong> <strong>${best['Especialista']}</strong> lidera a conversão com <strong>${fmtPct(best['Conversão'])}</strong>.</div>` : '',
+      biggestGap ? `<div class="insight"><strong>Ponto de atenção:</strong> <strong>${biggestGap['Especialista']}</strong> apresenta o maior gap entre vendido e faturado, com diferença de <strong>${fmtTon((Number(biggestGap['Vol Vendas 2026'])||0)-(Number(biggestGap['Vol Faturado 2026'])||0))}</strong>.</div>` : '',
+      worst ? `<div class="insight"><strong>Prioridade de gestão:</strong> a menor conversão do recorte está em <strong>${fmtPct(worst['Conversão'])}</strong>, exigindo revisão de carteira, pipeline e velocidade de faturamento.</div>` : ''
+    ].filter(Boolean).join('');
+  }
+
+  renderConvTable(rows);
+}
+
+function renderUs() {
+  const rows = usFiltered();
+  const fat2026 = sum(rows.map(r => r['Vol Faturado 2026']));
+  const fat2025 = sum(rows.map(r => r['Vol Faturado 2025']));
+  const conv = avg(rows.map(r => r['Conversão 2026']));
+  document.getElementById('kpiUsCount').textContent = fmtNum(rows.length);
+  document.getElementById('kpiUsFat2026').textContent = fmtTon(fat2026);
+  document.getElementById('kpiUsFat2025').textContent = fmtTon(fat2025);
+  document.getElementById('kpiUsConv').textContent = fmtPct(conv);
+
+  const labels = rows.map(r => r['Clientes']);
+  if (!rows.length) {
+    document.getElementById('usInsights').innerHTML = '<div class="insight"><strong>Aguardando base:</strong> carregue uma planilha Excel para visualizar os dados da aba Usinas.</div>';
+  }
+  upsertChart('chartUsTop', {
+    type:'bar',
+    data: { labels, datasets:[{ label:'Vol Faturado 2026', data: rows.map(r => Number(r['Vol Faturado 2026'])||0), borderRadius:10, backgroundColor: GREEN.mid, borderColor: GREEN.dark, borderWidth:1.2 }] },
+    options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ color:'rgba(17,90,45,.08)' } }, y:{ grid:{ display:false } } } }
+  });
+
+  upsertChart('chartUsComparativo', {
+    type:'bar',
+    data: {
+      labels,
+      datasets:[
+        { label:'Vol Faturado 2026', data: rows.map(r => Number(r['Vol Faturado 2026'])||0), borderRadius:10, backgroundColor: GREEN.mid, borderColor: GREEN.dark, borderWidth:1.2 },
+        { label:'Vol Faturado 2025', data: rows.map(r => Number(r['Vol Faturado 2025'])||0), borderRadius:10, backgroundColor: GREEN.soft, borderColor: GREEN.light, borderWidth:1.2 }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, pointStyle:'circle', padding:18 } } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'rgba(17,90,45,.08)' } } } }
+  });
+
+  const total = fat2026 || 1;
+  const top5 = rows.slice(0,5);
+  upsertChart('chartUsShare', {
+    type:'doughnut',
+    data: {
+      labels: top5.map(r => r['Clientes']),
+      datasets:[{ data: top5.map(r => ((Number(r['Vol Faturado 2026'])||0) / total) * 100), backgroundColor:[GREEN.dark, GREEN.mid, GREEN.mid2, GREEN.light, GREEN.soft], borderColor:'#ffffff', borderWidth:3 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend:{ position:'bottom' },
+        tooltip:{ callbacks:{ label:ctx => `${ctx.label}: ${ctx.raw.toFixed(1).replace('.',',')}%` } }
+      }
+    }
+  });
+
+  const bestGrowth = [...rows].sort((a,b)=>(Number(b['Gap para 2025'])||0)-(Number(a['Gap para 2025'])||0))[0];
+  const worstGap = [...rows].sort((a,b)=>(Number(a['Gap para 2025'])||0)-(Number(b['Gap para 2025'])||0))[0];
+  const bestConv = [...rows].filter(r => r['Conversão 2026'] != null).sort((a,b)=>(Number(b['Conversão 2026'])||0)-(Number(a['Conversão 2026'])||0))[0];
+  const concentration = top5.length ? sum(top5.map(r => r['Vol Faturado 2026'])) / total : 0;
+
+  if (rows.length) {
+    document.getElementById('usInsights').innerHTML = [
+      `<div class="insight"><strong>Concentração da carteira:</strong> as 5 principais usinas representam <strong>${fmtPct(concentration)}</strong> do faturamento 2026 do recorte.</div>`,
+      bestGrowth ? `<div class="insight"><strong>Maior evolução vs 2025:</strong> <strong>${bestGrowth['Clientes']}</strong> lidera o ganho absoluto, com gap positivo de <strong>${fmtTon(bestGrowth['Gap para 2025'])}</strong>.</div>` : '',
+      worstGap ? `<div class="insight"><strong>Ponto de atenção:</strong> <strong>${worstGap['Clientes']}</strong> apresenta o maior gap negativo frente a 2025, demandando plano de recuperação comercial.</div>` : '',
+      bestConv ? `<div class="insight"><strong>Eficiência de conversão:</strong> a melhor conversão 2026 no recorte é de <strong>${fmtPct(bestConv['Conversão 2026'])}</strong>, registrada em <strong>${bestConv['Clientes']}</strong>.</div>` : ''
+    ].filter(Boolean).join('');
+  }
+
+  renderUsTable(rows);
+}
+
+function bindEvents() {
+  ['convEspecialista','convFaixa','convOrder','convTop'].forEach(id => document.getElementById(id).addEventListener('change', renderConv));
+  ['usCliente','usFaixa','usOrder','usTop'].forEach(id => document.getElementById(id).addEventListener('change', renderUs));
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      setTimeout(() => Object.values(charts).forEach(c => c.resize()), 50);
+    });
+  });
+  document.getElementById('clearFiltersBtn').addEventListener('click', () => clearFiltersByTab(currentTab()));
+  document.getElementById('uploadBtn').addEventListener('click', () => document.getElementById('excelUpload').click());
+  document.getElementById('excelUpload').addEventListener('change', (e) => handleWorkbookUpload(e.target.files?.[0]));
+}
+
+populateFilters();
+bindEvents();
+syncDataLabelToggleUI();
+if (!loadSavedWorkbookData()) {
+  renderConv();
+  renderUs();
+}
+</script>
+</body>
+</html>
